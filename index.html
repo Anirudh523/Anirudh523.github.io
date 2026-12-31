@@ -79,7 +79,7 @@ figure{margin:0 0 24px}figure img{display:block;width:100%;height:auto;border-ra
 </div></section>
 
 <style>
-.mm{background:var(--plum);color:#fff}.mm .meta,.mm .cap{color:#dcc6e2}.mm button:focus-visible{outline-color:#fff}
+.mm{background:var(--plum);color:#fff}.mm .go a:hover{background:var(--org);color:#24102e}.mm .go a{background:#fff;color:#24102e}.done{background:#432052;padding:14px 16px;border-radius:4px;margin-bottom:16px}.done b{display:inline-block;background:var(--org);color:#24102e;padding:1px 9px;border-radius:3px;font-size:14px;margin-right:6px}.mm .meta,.mm .cap{color:#dcc6e2}.mm button:focus-visible{outline-color:#fff}
 #mz{max-width:480px;margin:auto}.ctl{display:flex;flex-wrap:wrap;gap:10px;max-width:480px;margin:14px auto 0;align-items:center}
 button{font:600 16px "Instrument Sans",system-ui,sans-serif;min-height:44px;padding:0 18px;border:0;border-radius:4px;background:#fff;color:#24102e;cursor:pointer}#run{background:var(--org)}button:hover{filter:brightness(.92)}
 #st{font-size:15px;color:#dcc6e2}#mouse .two:first-child .cap{max-width:480px;margin-inline:auto}.pcb{margin-top:clamp(44px,6vw,76px)}.pcb figure{margin:0}
@@ -87,11 +87,14 @@ button{font:600 16px "Instrument Sans",system-ui,sans-serif;min-height:44px;padd
 <section class="band mm" id="mouse"><div class="in two"><div>
 <h2>Maze solving robot</h2><div class="meta">Competitor, UCI Micromouse. Sep 2026 to present</div>
 <p class="lead">A small robot that maps a maze it has never seen, then finds its way to the center.</p>
-<ul><li>Writing STM32 firmware that runs sensing, planning and motor control in real time.</li>
-<li>Implemented a flood fill solver in C. Every cell holds its distance to the goal, and the numbers update as new walls appear.</li>
-<li>Developing infrared wall sensing over ADC, PWM motor control and quadrature encoder odometry.</li></ul></div>
+<p class="done"><b>Simulation complete</b> My flood fill solver runs in the mms Micromouse simulator and drives the mouse from the start corner to the center.</p>
+<ul><li>Wrote the solver in C for a 16 by 16 maze. Every cell holds its distance to the center.</li>
+<li>At each cell the mouse checks for walls, saves them to its map, updates the distances and moves to the closest neighbor.</li>
+<li>Now writing the STM32 firmware that runs sensing, planning and motor control on the real robot.</li>
+<li>Developing infrared wall sensing over ADC, PWM motor control and quadrature encoder odometry.</li></ul>
+<div class="go"><a href="https://github.com/Anirudh523/micromouse">See the code on GitHub</a></div></div>
 <div><div id="mz"></div><div class="ctl"><button id="run">Run</button><button id="step">Step</button><button id="new">New maze</button><span id="st" aria-live="off"></span></div>
-<p class="cap">Flood fill, live. Bright walls have been found and faint walls are still unknown to the robot. This is a browser demo of the algorithm, not the robot's firmware.</p></div>
+<p class="cap">The same logic as my C solver, rebuilt to run in your browser. Bright walls have been found and faint walls are still unknown to the mouse.</p></div>
 </div>
 <div class="in two pcb"><figure><img src="micromouse-pcb.png" width="904" height="928" alt="KiCad layout of a rounded two layer Micromouse circuit board, with red front traces and blue back traces"><figcaption class="cap">My board layout in KiCad. Red is the front copper and blue is the back.</figcaption></figure>
 <div><h3>The circuit board</h3><p class="lead" style="margin-top:12px">A 2 layer PCB that is also the robot's body, split into power, analog and digital zones.</p>
@@ -171,27 +174,27 @@ $('b1').innerHTML=by('armed pad pad pad time time time time mode pad alt alt fau
 $('b2').innerHTML=by('time time time time alt alt flags batt'.split(' '));
 $('sk').innerHTML=[['Languages','C, C++20, Python, Lua, Verilog, R'],['Embedded','ARM Cortex-M, STM32, ESP32, FreeRTOS, ESP-IDF, FatFS, register level drivers, EXTI and NVIC interrupts, DMA, IWDG watchdog, HardFault handlers'],['Interfaces','CAN, I2C, SPI, UART, SDIO and SDMMC, PWM, ADC, GPIO'],['Robotics and AI','ROS 2, Nav2, ArduPilot, Foxglove, OpenCV, PyTorch, YOLOv8, TensorFlow Lite Micro, Edge Impulse, Hugging Face, ChromaDB, Anthropic API'],['Software','Data structures and algorithms, object oriented design, C++ STL, templates, smart pointers, concurrency, compiler design'],['Tools','STM32CubeIDE, VS Code, Keil Studio, Git, CMake, Linux (Ubuntu), Renode, KiCad, Vivado']].map(([h,t])=>`<div><h3>${h}</h3><p>${t}</p></div>`).join('');
 // flood fill demo: wall bits N1 E2 S4 W8
-const N=8,D=[[0,-1,1,4],[1,0,2,8],[0,1,4,1],[-1,0,8,2]],id=(x,y)=>y*N+x,inn=(x,y)=>x>=0&&y>=0&&x<N&&y<N,goal=[27,28,35,36];
+const N=16,H=(N-1)*N,D=[[-1,0,8,2],[0,1,4,1],[1,0,2,8],[0,-1,1,4]],id=(x,y)=>y*N+x,inn=(x,y)=>x>=0&&y>=0&&x<N&&y<N,goal=[119,120,135,136];
 let W,K,d,pos,path,seen,tm=null,seed=7919;
 const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const open=(x,y,k)=>{const[a,b,p,q]=D[k];if(!inn(x+a,y+b))return;W[id(x,y)]&=~p;W[id(x+a,y+b)]&=~q};
 function flood(){d=Array(N*N).fill(99);const q=[...goal];q.forEach(c=>d[c]=0);for(let i=0;i<q.length;i++){const c=q[i],x=c%N,y=c/N|0;for(const[a,b,p]of D)if(!(K[c]&p)&&inn(x+a,y+b)){const n=id(x+a,y+b);if(d[n]>d[c]+1){d[n]=d[c]+1;q.push(n)}}}}
 function sense(){const x=pos%N,y=pos/N|0;seen.add(pos);for(const[a,b,p,q]of D)if(W[pos]&p){K[pos]|=p;if(inn(x+a,y+b))K[id(x+a,y+b)]|=q}flood()}
-function make(){W=Array(N*N).fill(15);K=Array(N*N).fill(0);const v=new Set([56]),s=[56];
+function make(){W=Array(N*N).fill(15);K=Array(N*N).fill(0);const v=new Set([H]),s=[H];
  while(s.length){const c=s[s.length-1],x=c%N,y=c/N|0,o=[0,1,2,3].filter(k=>inn(x+D[k][0],y+D[k][1])&&!v.has(id(x+D[k][0],y+D[k][1])));if(!o.length){s.pop();continue}const k=o[rnd()*o.length|0];open(x,y,k);const n=id(x+D[k][0],y+D[k][1]);v.add(n);s.push(n)}
- open(3,3,1);open(3,3,2);open(4,4,0);open(4,4,3);for(let i=0;i<5;i++)open(rnd()*N|0,rnd()*N|0,rnd()*4|0);
+ open(7,7,2);open(7,7,1);open(8,8,0);open(8,8,3);for(let i=0;i<20;i++)open(rnd()*N|0,rnd()*N|0,rnd()*4|0);
  for(let i=0;i<N;i++){K[id(i,0)]|=1;K[id(N-1,i)]|=2;K[id(i,N-1)]|=4;K[id(0,i)]|=8}
- pos=56;path=[56];seen=new Set;sense()}
+ pos=H;path=[H];seen=new Set;sense()}
 function step(){if(!d[pos])return false;const x=pos%N,y=pos/N|0;for(const[a,b,p]of D)if(!(K[pos]&p)&&inn(x+a,y+b)&&d[id(x+a,y+b)]===d[pos]-1){pos=id(x+a,y+b);break}path.push(pos);sense();return true}
-function draw(){const S=60,P=6;let g='',w='';for(let c=0;c<N*N;c++){const x=c%N*S+P,y=(c/N|0)*S+P,t=Math.min(d[c],20)/20;
- g+=`<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${d[c]?`color-mix(in srgb,#4b2360,#ff7433 ${Math.round((1-t)*62)}%)`:'#ff7433'}"/><text x="${x+30}" y="${y+37}" text-anchor="middle" font-size="19" font-weight="600" fill="#fff" opacity="${seen.has(c)?1:.62}">${d[c]>98?'':d[c]||''}</text>`;
- for(const[p,l]of[[1,`M${x} ${y}h${S}`],[8,`M${x} ${y}v${S}`],[4,`M${x} ${y+S}h${S}`],[2,`M${x+S} ${y}v${S}`]])if(W[c]&p)w+=K[c]&p?`<path d="${l}" stroke="#fff" stroke-width="5"/>`:`<path d="${l}" stroke="#fff" stroke-width="2" opacity=".22"/>`}
- const xy=c=>[c%N*S+P+30,(c/N|0)*S+P+30],[mx,my]=xy(pos);
- $('mz').innerHTML=`<svg viewBox="0 0 492 492" role="img" aria-label="Maze with distance numbers and the robot's path"><g>${g}</g><polyline points="${path.map(xy).join(' ')}" fill="none" stroke="#ffd98f" stroke-width="5" stroke-linejoin="round" opacity=".75"/><g stroke-linecap="round">${w}</g><rect x="${mx-16}" y="${my-19}" width="32" height="38" rx="9" fill="#fff"/><rect x="${mx-21}" y="${my-9}" width="6" height="20" rx="2" fill="#24102e"/><rect x="${mx+15}" y="${my-9}" width="6" height="20" rx="2" fill="#24102e"/><circle cx="${mx}" cy="${my}" r="7" fill="#f2541b"/></svg>`;
+function draw(){const S=30,P=6;let g='',w='';for(let c=0;c<N*N;c++){const x=c%N*S+P,y=(c/N|0)*S+P,t=Math.min(d[c],60)/60;
+ g+=`<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${d[c]?`color-mix(in srgb,#4b2360,#ff7433 ${Math.round((1-t)*62)}%)`:'#ff7433'}"/><text x="${x+15}" y="${y+19.5}" text-anchor="middle" font-size="12.5" font-weight="600" fill="#fff" opacity="${seen.has(c)?1:.62}">${d[c]>98?'':d[c]||''}</text>`;
+ for(const[p,l]of[[1,`M${x} ${y}h${S}`],[8,`M${x} ${y}v${S}`],[4,`M${x} ${y+S}h${S}`],[2,`M${x+S} ${y}v${S}`]])if(W[c]&p)w+=K[c]&p?`<path d="${l}" stroke="#fff" stroke-width="3"/>`:`<path d="${l}" stroke="#fff" stroke-width="1.5" opacity=".25"/>`}
+ const xy=c=>[c%N*S+P+15,(c/N|0)*S+P+15],[mx,my]=xy(pos);
+ $('mz').innerHTML=`<svg viewBox="0 0 492 492" role="img" aria-label="Maze with distance numbers and the robot's path"><g>${g}</g><polyline points="${path.map(xy).join(' ')}" fill="none" stroke="#ffd98f" stroke-width="3.5" stroke-linejoin="round" opacity=".75"/><g stroke-linecap="round">${w}</g><rect x="${mx-9}" y="${my-11}" width="18" height="22" rx="5" fill="#fff"/><rect x="${mx-12}" y="${my-5}" width="4" height="11" rx="1" fill="#24102e"/><rect x="${mx+8}" y="${my-5}" width="4" height="11" rx="1" fill="#24102e"/><circle cx="${mx}" cy="${my}" r="4" fill="#f2541b"/></svg>`;
  $('st').textContent=d[pos]?`${path.length-1} moves so far`:`Reached the center in ${path.length-1} moves`;$('run').textContent=tm?'Pause':d[pos]?'Run':'Run again'}
 const stop=()=>{clearInterval(tm);tm=null};
-const reset=()=>{const w=W;make();W=w;K=K.map(()=>0);for(let i=0;i<N;i++){K[id(i,0)]|=1;K[id(N-1,i)]|=2;K[id(i,N-1)]|=4;K[id(0,i)]|=8}pos=56;path=[56];seen=new Set;sense()};
-$('run').onclick=()=>{if(tm)stop();else{if(!d[pos])reset();tm=setInterval(()=>{if(!step())stop();draw()},260)}draw()};
+const reset=()=>{const w=W;make();W=w;K=K.map(()=>0);for(let i=0;i<N;i++){K[id(i,0)]|=1;K[id(N-1,i)]|=2;K[id(i,N-1)]|=4;K[id(0,i)]|=8}pos=H;path=[H];seen=new Set;sense()};
+$('run').onclick=()=>{if(tm)stop();else{if(!d[pos])reset();tm=setInterval(()=>{if(!step())stop();draw()},110)}draw()};
 $('step').onclick=()=>{stop();step();draw()};$('new').onclick=()=>{stop();make();draw()};
-make();for(let i=0;i<14;i++)step();draw();
+make();for(let i=0;i<30;i++)step();draw();
 }</script></body></html>
